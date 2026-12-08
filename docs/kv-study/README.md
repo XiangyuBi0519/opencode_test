@@ -6,6 +6,33 @@
 
 ## 公司电脑安装与启动
 
+### Windows（PowerShell）
+
+本基线包含 Windows 构建目标；新增采集使用 Node/Bun 跨平台 API，无 macOS 专用依赖。但本分支尚未在 Windows 完成安装及端到端验证。
+
+准备 Git for Windows 和 Bun **1.3.14**。Bun 的 Windows 系统要求及指定版本安装方法见[官方安装文档](https://bun.sh/docs/installation)；不要使用下面 POSIX 示例的 `export`。在 PowerShell 中运行：
+
+```powershell
+git clone --branch codex/kv-retention-analysis --single-branch https://github.com/XiangyuBi0519/opencode_test.git
+Set-Location opencode_test
+bun --version # 应为 1.3.14
+bun install --frozen-lockfile
+
+$env:OPENCODE_KV_TRACE_DIR = Join-Path (Get-Location).Path "kv-study-output\run-001"
+$env:OPENCODE_KV_RUN_ID = "run-001"
+$env:OPENCODE_EXPERIMENTAL = "false"
+$env:OPENCODE_EXPERIMENTAL_NATIVE_LLM = "false"
+bun run dev
+```
+
+新模型配置的环境变量同样用 `$env:KV_STUDY_BASE_URL = "https://你的服务/v1"` 和 `$env:KV_STUDY_API_KEY = "你的密钥"` 设置（不要将真实密钥提交到仓库）。日志目录也可以直接指定为 `C:\kv-study\run-001` 等绝对路径。
+
+请在 Windows 本机执行依赖安装，不要从 macOS/Linux 复制 node_modules。Agent 任务依赖的 shell、Git、编译器和 MCP 工具需在公司电脑可用；该基线的 Windows shell 支持 PowerShell、pwsh 和 Git Bash。如果任务依赖 Bash 命令，安装 Git Bash 并确认路径，必要时设置 `$env:OPENCODE_GIT_BASH_PATH = "C:\Program Files\Git\bin\bash.exe"`（以实际安装位置为准）。
+
+关闭采集：`Remove-Item Env:OPENCODE_KV_TRACE_DIR -ErrorAction SilentlyContinue`，然后重启 OpenCode。这些 `$env:` 设置只作用于当前 PowerShell 及其启动的子进程。
+
+### macOS / Linux（POSIX shell）
+
 ```sh
 git clone --branch codex/kv-retention-analysis --single-branch https://github.com/XiangyuBi0519/opencode_test.git
 cd opencode_test
