@@ -1,3 +1,4 @@
+import { KvStudy } from "./kv-study"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { PermissionV1 } from "@opencode-ai/core/v1/permission"
 import { Slug } from "@opencode-ai/core/util/slug"
@@ -538,6 +539,7 @@ export const layer: Layer.Layer<
       yield* Effect.logInfo("created", result)
 
       yield* events.publish(SessionV1.Event.Created, { sessionID: result.id, info: result })
+      KvStudy.emit("session.created", { session_id: result.id, parent_session_id: result.parentID })
 
       return result
     })
@@ -626,6 +628,7 @@ export const layer: Layer.Layer<
 
         yield* events.publish(SessionV1.Event.Deleted, { sessionID, info: session })
         yield* events.remove(sessionID)
+        KvStudy.emit("session.deleted", { session_id: sessionID })
       } catch (error) {
         yield* Effect.logError("failed to remove session", { sessionID, error })
       }
@@ -733,6 +736,11 @@ export const layer: Layer.Layer<
           yield* updatePart(p)
         }
       }
+      KvStudy.emit("session.forked", {
+        session_id: session.id,
+        parent_session_id: input.sessionID,
+        source_message_id: input.messageID,
+      })
       return session
     })
 

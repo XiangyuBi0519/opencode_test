@@ -1,3 +1,4 @@
+import { KvStudy } from "./kv-study"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { SessionV1 } from "@opencode-ai/core/v1/session"
 import { ConfigV1 } from "@opencode-ai/core/v1/config/config"
@@ -385,6 +386,13 @@ export const layer = Layer.effect(
         sessionID: input.sessionID,
         model,
       })
+      KvStudy.emit("compaction.started", {
+        session_id: input.sessionID,
+        summary_message_id: msg.id,
+        source_message_id: input.parentID,
+        auto: input.auto,
+        overflow: input.overflow,
+      })
       const result = yield* processor.process({
         user: userMessage,
         agent,
@@ -506,6 +514,11 @@ export const layer = Layer.effect(
       if (processor.message.error) return "stop"
       if (result === "continue") {
         yield* events.publish(Event.Compacted, { sessionID: input.sessionID })
+        KvStudy.emit("compaction.committed", {
+          session_id: input.sessionID,
+          summary_message_id: msg.id,
+          source_message_id: input.parentID,
+        })
       }
       return result
     })

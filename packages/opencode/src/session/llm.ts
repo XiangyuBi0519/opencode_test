@@ -29,6 +29,8 @@ import * as OtelTracer from "@effect/opentelemetry/Tracer"
 import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
 import { LLMRequestPrep } from "./llm/request"
+import { randomUUID } from "node:crypto"
+import { KvStudy } from "./kv-study"
 
 export const OUTPUT_TOKEN_MAX = ProviderTransform.OUTPUT_TOKEN_MAX
 
@@ -36,6 +38,7 @@ export type StreamInput = {
   user: SessionV1.User
   sessionID: string
   parentSessionID?: string
+  traceMessageID?: string
   model: Provider.Model
   agent: Agent.Info
   permission?: PermissionV1.Ruleset
@@ -111,6 +114,22 @@ const live: Layer.Layer<
         flags,
         isWorkflow,
       })
+      const study = KvStudy.enabled()
+        ? {
+            session_id: input.sessionID,
+            parent_session_id: input.parentSessionID,
+            message_id: input.traceMessageID ?? input.user.id,
+            parent_message_id: input.user.id,
+            model_call_id: randomUUID(),
+            provider_id: input.model.providerID,
+            model_id: input.model.id,
+            agent: input.agent.name,
+            request_type: KvStudy.requestType(input.agent.name),
+            runtime: "ai-sdk",
+            request_message_count: prepared.messages.length,
+            tool_count: Object.keys(prepared.tools).length,
+          }
+        : undefined
 
       // Wire up toolExecutor for DWS workflow models so that tool calls
       // from the workflow service are executed via opencode's tool system
@@ -241,6 +260,7 @@ const live: Layer.Layer<
           abort: input.abort,
         })
         if (native.type === "supported") {
+          if (study) KvStudy.emit("runtime.unsupported", { ...study, runtime: "native" })
           yield* Effect.logInfo("llm runtime selected", {
             "llm.runtime": "native",
             "llm.provider": input.model.providerID,
@@ -327,6 +347,18 @@ const live: Layer.Layer<
             middleware: [
               {
                 specificationVersion: "v3" as const,
+                async wrapStream({ doStream, params }) {
+                  if (!study) return doStream()
+                  return KvStudy.request(
+                    study,
+                    params.headers,
+                    (headers) => {
+                      params.headers = headers
+                      return doStream()
+                    },
+                    input.abort,
+                  )
+                },
                 async transformParams(args) {
                   if (args.type === "stream") {
                     // @ts-expect-error

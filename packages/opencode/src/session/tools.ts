@@ -21,6 +21,7 @@ import { EffectBridge } from "@/effect/bridge"
 import { ProviderV2 } from "@opencode-ai/core/provider"
 import { ModelV2 } from "@opencode-ai/core/model"
 import { isRecord } from "@/util/record"
+import { KvStudy } from "./kv-study"
 
 const MCP_RESOURCE_TOOLS = {
   list: "list_mcp_resources",
@@ -482,6 +483,25 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
     tools[key] = item
   }
 
+  if (KvStudy.enabled()) {
+    for (const [name, item] of Object.entries(tools)) {
+      const execute = item.execute
+      if (!execute) continue
+      item.execute = (args, options) =>
+        KvStudy.tool(
+          {
+            session_id: input.session.id,
+            parent_session_id: input.session.parentID,
+            message_id: input.processor.message.id,
+            tool_call_id: options.toolCallId,
+            tool_name: name,
+            agent: input.agent.name,
+          },
+          () => execute(args, options),
+          options.abortSignal,
+        )
+    }
+  }
   return tools
 })
 

@@ -1,3 +1,4 @@
+import { KvStudy } from "./kv-study"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { PermissionV1 } from "@opencode-ai/core/v1/permission"
 import path from "path"
@@ -321,6 +322,15 @@ export const layer = Layer.effect(
 
       let error: Error | undefined
       const taskAbort = new AbortController()
+      const study = {
+        session_id: sessionID,
+        message_id: assistantMessage.id,
+        tool_call_id: part.callID,
+        tool_name: TaskTool.id,
+        agent: task.agent,
+      }
+      const toolStarted = performance.now()
+      KvStudy.emit("tool.started", study)
       const result = yield* taskTool
         .execute(taskArgs, {
           agent: task.agent,
@@ -348,6 +358,15 @@ export const layer = Layer.effect(
               .pipe(Effect.orDie),
         })
         .pipe(
+          Effect.onExit((exit) =>
+            Effect.sync(() =>
+              KvStudy.emit("tool.finished", {
+                ...study,
+                duration_ms: performance.now() - toolStarted,
+                status: Exit.isSuccess(exit) ? "completed" : Cause.hasInterrupts(exit.cause) ? "cancelled" : "error",
+              }),
+            ),
+          ),
           Effect.catchCause((cause) => {
             const defect = Cause.squash(cause)
             error = defect instanceof Error ? defect : new Error(String(defect))
