@@ -35,3 +35,6 @@ tsconfig.tsbuildinfo
 
 # Local Agent KV study traces
 /kv-study-output/
+
+# Local executable packaging artifacts
+/research-artifacts/

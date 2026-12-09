@@ -121,4 +121,4 @@ cd packages/opencode
 bun typecheck
 ```
 
-提交前完成了独立 recorder 检查和源码语法检查；本开发机未安装完整 Bun 依赖，未完成整包类型检查或真实模型联调。公司电脑上的安装、真实 HTTP 头、工具时序与压缩流程仍需验证。关闭实验只需取消 `OPENCODE_KV_TRACE_DIR` 后重启进程。
+已在 macOS 构建机安装 Bun 1.3.14 和完整依赖，完成独立 recorder 的 5 项检查及 packages/opencode 整包类型检查。Windows EXE 的运行、真实 HTTP 头、工具时序与压缩流程仍需公司电脑验证。关闭实验只需取消 `OPENCODE_KV_TRACE_DIR` 后重启进程。
