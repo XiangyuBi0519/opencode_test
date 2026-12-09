@@ -1,0 +1,62 @@
+name: KV study Windows EXE
+
+on:
+  push:
+    branches: [codex/kv-retention-analysis]
+    paths:
+      - .github/workflows/kv-study-windows.yml
+      - packages/opencode/**
+      - docs/kv-study/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      OPENCODE_CHANNEL: kv-study
+      OPENCODE_VERSION: 1.17.11-kv-study.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - uses: ./.github/actions/setup-bun
+        with:
+          install-flags: --frozen-lockfile
+      - name: Check recorder
+        run: node --test docs/kv-study/recorder.test.mjs
+      - name: Typecheck OpenCode
+        working-directory: packages/opencode
+        run: bun typecheck
+      - name: Compile Windows x64 CLI
+        working-directory: packages/opencode
+        run: bun run script/build.ts --single --skip-install --skip-embed-web-ui
+      - name: Package executable and instructions
+        shell: pwsh
+        run: |
+          $destination = "kv-study-windows-x64"
+          New-Item -ItemType Directory -Path $destination | Out-Null
+          Copy-Item "packages/opencode/dist/opencode-windows-x64/bin/*" $destination -Recurse
+          Copy-Item "docs/kv-study/README.md" "$destination/README.md"
+          Copy-Item "docs/kv-study/config.example.json" "$destination/config.example.json"
+          Copy-Item "docs/kv-study/start-kv-study.cmd" "$destination/start-kv-study.cmd"
+          Set-Content "$destination/COMMIT.txt" "${{ github.sha }}"
+          $exe = Join-Path $destination "opencode.exe"
+          if (!(Test-Path $exe)) { throw "Missing Windows executable" }
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw "Executable smoke test failed" }
+          Get-FileHash $exe -Algorithm SHA256 | Format-List | Out-File "$destination/SHA256.txt"
+          Compress-Archive -Path "$destination/*" -DestinationPath "kv-study-windows-x64.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kv-study-windows-x64
+          path: kv-study-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30

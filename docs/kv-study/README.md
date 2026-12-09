@@ -4,6 +4,23 @@
 
 这是场景观测版本：采集请求、工具执行和会话事件，向模型请求添加关联头。没有实现 KV pin、TTL、调度、release 或 HBM 管理，不改变已有压缩算法。采集默认关闭。
 
+## Windows EXE 运行方式（无需 Bun）
+
+拿到本分支构建的 Windows x64 ZIP 后，解压到独立目录。包内应包含 `opencode.exe`、`start-kv-study.cmd`、本说明、模型配置示例、代码提交号及 SHA256 校验文件。无需在公司电脑执行 bun install，也不需要覆盖原有官方 OpenCode。
+
+在解压目录打开 PowerShell，执行：
+
+```powershell
+.\opencode.exe --version
+.\start-kv-study.cmd "C:\你的测试项目"
+```
+
+启动脚本默认开启采集，日志写到 EXE 旁的 `kv-study-output\run-001`。可以提前设置 `$env:OPENCODE_KV_TRACE_DIR` 和 `$env:OPENCODE_KV_RUN_ID` 覆盖默认值。公司模型地址和鉴权仍需正常配置。EXE 没有内嵌 Web UI；本包面向终端 CLI。工具运行所需的 Git、shell、MCP 服务仍需在目标电脑准备，动态插件和额外工具的首次安装也可能需要网络。
+
+交叉编译产物不能在 macOS 上完成 Windows 启动检查，交付时应单独说明实际完成的验证。请先执行 `--version` 再开展模型联调。
+
+开发者构建：安装仓库依赖后，在 `packages/opencode` 运行 `bun run script/build.ts --target=windows-x64 --skip-embed-web-ui`。原有 `--single` 行为保持不变。`windows-build.workflow.yml` 是可选的 GitHub Actions 模板，须放到 `.github/workflows/` 才会执行；当前自动推送凭据没有 workflow 权限，未启用。
+
 ## 公司电脑安装与启动
 
 ### Windows（PowerShell）
